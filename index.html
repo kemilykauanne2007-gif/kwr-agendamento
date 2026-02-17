@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Agendamento KWR Barbearia</title>
+<style>
+body { font-family: sans-serif; padding: 20px; }
+.horario { margin:5px; padding:5px 10px; border-radius:5px; }
+.disponivel { background-color: #4CAF50; color: white; cursor: pointer; }
+.reservado { background-color: gray; color:white; cursor: not-allowed; }
+.admin { border: 2px solid #000; padding:5px; margin-bottom:5px; }
+</style>
+</head>
+<body>
+
+<h1>Agendamento KWR Barbearia</h1>
+
+<label for="data">Escolha a data:</label>
+<input type="date" id="data" />
+
+<div id="horarios" style="margin-top:20px;"></div>
+
+<div style="margin-top:20px;">
+<input type="password" id="senhaAdmin" placeholder="Senha admin" />
+<button onclick="ativarAdmin()">Entrar como admin</button>
+</div>
+
+<script>
+// Base de agendamentos local (para teste)
+let agendamentos = [
+  {data:"2026-02-18", hora:"13:30", cliente:"João Silva", reservado:true}
+];
+
+let modoAdmin = false;
+
+// Função para validar horários permitidos
+function horarioDisponivel(diaSemana,hora,minuto){
+  if(diaSemana===0) return false; // domingo fechado
+  if([1,2,3].includes(diaSemana)){ // segunda a quarta
+    if(hora<13 || hora>=20) return false;
+    if(hora===16 && minuto<30) return false;
+    return true;
+  }
+  if([4,5,6].includes(diaSemana)){ // quinta a sábado
+    if(hora>=9 && hora<12) return true;
+    if((hora===13 && minuto>=30) || hora===14 || hora===15) return true;
+    if(hora===16 && minuto>=30 && hora<20) return true;
+    return false;
+  }
+  return false;
+}
+
+// Gerar horários e links
+function gerarHorarios(){
+  let dataInput = document.getElementById("data").value;
+  if(!dataInput) return;
+
+  let data = new Date(dataInput);
+  const diaSemana = data.getDay();
+  let container = document.getElementById("horarios");
+  container.innerHTML = "";
+
+  for(let h=0; h<24; h++){
+    for(let m of [0,30]){
+      if(horarioDisponivel(diaSemana,h,m)){
+        let horaStr = `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}`;
+        let reserva = agendamentos.find(a=>a.data===dataInput && a.hora===horaStr);
+        let btn = document.createElement("button");
+        btn.classList.add("horario");
+
+        if(reserva && reserva.reservado && !modoAdmin){
+          btn.innerText = `${horaStr} (Reservado)`;
+          btn.classList.add("reservado");
+          btn.disabled = true;
+        } else {
+          btn.innerText = modoAdmin && reserva ? `${horaStr} (Reservado por ${reserva.cliente})` : horaStr;
+          btn.classList.add("disponivel");
+
+          btn.onclick = ()=>{
+            if(modoAdmin){
+              if(reserva){
+                if(confirm(`Cancelar reserva de ${reserva.cliente} às ${horaStr}?`)){
+                  agendamentos = agendamentos.filter(a=>!(a.data===dataInput && a.hora===horaStr));
+                  gerarHorarios();
+                }
+              } else {
+                let cliente = prompt("Nome do cliente:");
+                if(cliente){
+                  agendamentos.push({data:dataInput,hora:horaStr,cliente:cliente,reservado:true});
+                  gerarHorarios();
+                }
+              }
+            } else {
+              let nome = prompt("Digite seu nome para reservar:");
+              if(nome){
+                agendamentos.push({data:dataInput,hora:horaStr,cliente:nome,reservado:true});
+                alert(`Horário ${horaStr} reservado com sucesso!`);
+                gerarHorarios();
+              }
+            }
+          };
+        }
+        container.appendChild(btn);
+      }
+    }
+  }
+}
+
+// Ativar modo admin
+function ativarAdmin(){
+  let senha = document.getElementById("senhaAdmin").value;
+  if(senha==="1234"){ // coloque sua senha
+    modoAdmin = true;
+    alert("Modo admin ativado!");
+    gerarHorarios();
+  } else alert("Senha incorreta!");
+}
+
+document.getElementById("data").addEventListener("change", gerarHorarios);
+</script>
+</body>
+</html>
